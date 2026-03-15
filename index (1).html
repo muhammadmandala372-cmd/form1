@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Pendaftaran Dinamis</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-color: #000000; --accent-color: #00ff88; --text-color: #ffffff;
+            --input-bg: #1a1a1a; --card-bg: #111111; --error-color: #ff4d4d;
+            --disabled-bg: #2a2a2a;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-color); min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        .main-container { width: 100%; max-width: 1000px; background-color: var(--card-bg); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 15px; padding: 40px; position: relative; overflow: hidden; }
+        
+        /* Navigasi */
+        .nav-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 1px solid #333; padding-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+        .nav-header h1 { color: var(--accent-color); font-size: 24px; cursor: pointer; transition: 0.3s; }
+        .nav-header h1:hover { opacity: 0.8; }
+        
+        /* --- TOMBOL INTERAKTIF --- */
+        .btn-nav, .btn-submit, .btn-secondary, .tab-btn, .action-btn, .btn-back, .switch {
+            position: relative; overflow: hidden; transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); cursor: pointer; outline: none;
+        }
+        .btn-nav:hover, .btn-submit:hover, .btn-secondary:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0, 255, 136, 0.3); }
+        .btn-nav:active, .btn-submit:active, .btn-secondary:active { transform: translateY(0); transition: 0.1s; }
+
+        /* Gaya Tombol Spesifik */
+        .btn-nav { background: transparent; border: 1px solid var(--accent-color); color: var(--accent-color); padding: 8px 15px; border-radius: 5px; margin-left: 5px; }
+        .btn-nav:hover, .btn-nav.active { background-color: var(--accent-color); color: #000; }
+        
+        .btn-submit { width: 100%; padding: 15px; background-color: var(--accent-color); color: #000; border: none; border-radius: 8px; font-weight: bold; font-size: 16px; }
+        
+        /* STYLE TOMBOL DISABLED (PENTING) */
+        .btn-submit:disabled { 
+            background-color: var(--disabled-bg); 
+            color: #666; 
+            cursor: not-allowed; 
+            box-shadow: none; 
+            transform: none; 
+            border: 1px solid #444;
+        }
+        
+        .btn-secondary { background-color: #333; color: var(--accent-color); border: 1px solid var(--accent-color); }
+        
+        /* Ripple Effect */
+        .ripple { position: absolute; border-radius: 50%; background: rgba(255, 255, 255, 0.5); transform: scale(0); animation: ripple-anim 0.6s linear; pointer-events: none; }
+        @keyframes ripple-anim { to { transform: scale(4); opacity: 0; } }
+
+        /* Shake Effect */
+        .shake-anim { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake { 10%, 90% { transform: translate3d(-1px, 0, 0); } 20%, 80% { transform: translate3d(2px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-4px, 0, 0); } 40%, 60% { transform: translate3d(4px, 0, 0); } }
+
+        /* Tab Menu */
+        .tab-menu { display: flex; gap: 5px; margin-bottom: 20px; border-bottom: 1px solid #333; padding-bottom: 10px; flex-wrap: wrap; }
+        .tab-btn { background: transparent; border: none; color: #666; padding: 10px 15px; font-size: 15px; font-weight: bold; border-bottom: 3px solid transparent; }
+        .tab-btn.active { color: var(--accent-color); border-bottom-color: var(--accent-color); background: rgba(0, 255, 136, 0.05); }
+        .tab-btn:hover { color: var(--accent-color); background: rgba(0, 255, 136, 0.05); }
+
+        /* Form Styles */
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; color: #ccc; font-size: 14px; }
+        .form-group input, .form-group select, .form-group textarea { 
+            width: 100%; padding: 12px; background-color: var(--input-bg); border: 1px solid #333; 
+            border-radius: 8px; color: white; font-size: 15px; transition: 0.3s;
+        }
+        /* STYLE INPUT DISABLED (PENTING) */
+        .form-group input:disabled, .form-group select:disabled, .form-group textarea:disabled {
+            background-color: var(--disabled-bg);
+            color: #555;
+            cursor: not-allowed;
+            border-color: #222;
+        }
+        .form-group input:focus { outline: none; border-color: var(--accent-color); box-shadow: 0 0 10px rgba(0, 255, 136, 0.2); }
+
+        /* Table */
+        .table-container { overflow-x: auto; margin-top: 20px; }
+        table { width: 100%; border-collapse: collapse; min-width: 800px; }
+        th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #333; }
+        th { background-color: var(--input-bg); color: var(--accent-color); text-transform: uppercase; font-size: 12px; }
+        
+        .action-btn { padding: 5px 10px; border: none; border-radius: 4px; font-size: 12px; margin-right: 5px; }
+        .edit-btn { background-color: #ffc107; color: #000; }
+        .edit-btn:hover { background-color: #ffca2c; box-shadow: 0 0 10px rgba(255, 193, 7, 0.5); }
+        .delete-btn { background-color: #dc3545; color: white; }
+        .delete-btn:hover { background-color: #e4606d; box-shadow: 0 0 10px rgba(220, 53, 69, 0.5); }
+
+        .status-pending { color: orange; font-weight: bold; }
+        .status-diterima { color: lightgreen; font-weight: bold; }
+        .status-ditolak { color: red; font-weight: bold; }
+
+        /* Modal */
+        .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.9); align-items: center; justify-content: center; opacity: 0; transition: opacity 0.3s; }
+        .modal.active { opacity: 1; }
+        .modal-content { background-color: var(--card-bg); padding: 30px; border: 1px solid var(--accent-color); border-radius: 10px; width: 90%; max-width: 500px; transform: scale(0.8); transition: transform 0.3s; }
+        .modal.active .modal-content { transform: scale(1); }
+        .modal-header { display: flex; justify-content: space-between; margin-bottom: 20px; }
+        .close-btn { color: #fff; font-size: 24px; cursor: pointer; transition: 0.3s; }
+        .close-btn:hover { color: var(--accent-color); transform: rotate(90deg); }
+
+        /* Overlay */
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--bg-color); display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: all 0.5s ease; z-index: 20; border-radius: 15px; }
+        .overlay.active { opacity: 1; visibility: visible; }
+        .icon-circle { width: 100px; height: 100px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; animation: scaleUp 0.5s ease forwards; }
+        .success-overlay .icon-circle { border: 4px solid var(--accent-color); }
+        .checkmark { width: 30px; height: 55px; border: solid var(--accent-color); border-width: 0 6px 6px 0; transform: rotate(45deg) scale(0); animation: checkAnim 0.4s ease forwards 0.3s; margin-top: -10px; }
+        .fail-overlay .icon-circle { border: 4px solid var(--error-color); }
+        .cross-icon { font-size: 50px; color: var(--error-color); font-weight: bold; transform: scale(0); animation: crossAnim 0.4s ease forwards 0.3s; }
+        
+        /* Settings Card */
+        .setting-card { background: #1a1a1a; padding: 20px; border-radius: 10px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; transition: 0.3s; border: 1px solid transparent; }
+        .setting-card:hover { border-color: rgba(255,255,255,0.1); }
+        
+        /* Switch */
+        .switch { position: relative; display: inline-block; width: 60px; height: 34px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #333; transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 26px; width: 26px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--accent-color); box-shadow: 0 0 15px var(--accent-color); }
+        input:checked + .slider:before { transform: translateX(26px); }
+
+        /* Status Checker */
+        .status-checker-box { margin-top: 40px; padding-top: 30px; border-top: 1px dashed #333; }
+        .status-checker-box h3 { color: var(--accent-color); margin-bottom: 15px; font-size: 18px; }
+        .checker-input-group { display: flex; gap: 10px; margin-bottom: 15px; }
+        .checker-input-group input { flex-grow: 1; }
+        .checker-input-group button { width: auto; padding: 0 20px; }
+        .result-card { background: #1a1a1a; padding: 20px; border-radius: 10px; display: none; animation: fadeIn 0.5s; }
+        .result-row { margin-bottom: 10px; display: flex; justify-content: space-between; border-bottom: 1px solid #333; padding-bottom: 5px; }
+        .result-row:last-child { border-bottom: none; }
+        .result-label { color: #888; }
+        .result-value { font-weight: bold; }
+
+        .info-msg { background: #333; padding: 15px; border-radius: 8px; color: #ccc; text-align: center; margin-bottom: 20px; border-left: 4px solid var(--accent-color); }
+
+        /* Animasi Global */
+        @keyframes scaleUp { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+        @keyframes checkAnim { 0% { transform: rotate(45deg) scale(0); } 100% { transform: rotate(45deg) scale(1); } }
+        @keyframes crossAnim { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+        @keyframes fadeIn { 0% { opacity: 0; transform: translateY(10px); } 100% { opacity: 1; transform: translateY(0); } }
+
+        .login-box { max-width: 400px; margin: 0 auto; text-align: center; padding: 40px; }
+        .empty-state { text-align: center; color: #666; padding: 40px; }
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+        <!-- Navigasi Header -->
+        <div class="nav-header">
+            <h1 onclick="handleTitleClick()" id="dynamicTitle"><i class="fas fa-user-graduate"></i> <span id="titleText">Portal Pendaftaran</span></h1>
+            <div class="nav-links">
+                <button onclick="showView('status_cek')" id="btn-status" class="btn-nav active">Cek Status</button>
+                <!-- Tombol Formulir akan dikontrol oleh JS -->
+                <button onclick="showView('form')" id="btn-form-nav" class="btn-nav" style="display:none;">Isi Formulir</button>
+            </div>
+        </div>
+
+        <!-- Konten Dinamis -->
+        <div id="content-area">
+            
+            <!-- 1. View: Cek Status (Default) -->
+            <div id="view-status_cek">
+                <h3 style="margin-bottom: 10px; text-align:center;" id="formTitle">Selamat Datang</h3>
+                <p style="margin-bottom: 20px; text-align:center; color:#888; font-size:14px;" id="introDesc">Silakan cek status pendaftaran Anda.</p>
+                
+                <div class="status-checker-box" style="border-top:none; margin-top:0; padding-top:0;">
+                    <h3 style="text-align:center;"><i class="fas fa-search"></i> Cek Status Pendaftaran</h3>
+                    <p style="font-size:12px; color:#888; margin-bottom:15px; text-align:center;">Masukkan email yang Anda daftarkan.</p>
+                    <div class="checker-input-group">
+                        <input type="email" id="checkEmailInput" placeholder="Masukkan Email Anda...">
+                        <button onclick="checkUserStatus()" class="btn-submit btn-secondary">Cek</button>
+                    </div>
+                    <div id="resultStatusBox" class="result-card">
+                        <div class="result-row"><span class="result-label">Nama</span><span class="result-value" id="res-nama">-</span></div>
+                        <div class="result-row"><span class="result-label">Jurusan</span><span class="result-value" id="res-jurusan">-</span></div>
+                        <div class="result-row"><span class="result-label">Status</span><span class="result-value" id="res-status">-</span></div>
+                    </div>
+                    <p id="notFoundMsg" style="color:red; display:none; text-align:center;">Data tidak ditemukan.</p>
+                    
+                    <div style="margin-top: 30px; text-align: center;" id="action-btn-container">
+                        <!-- Tombol ini akan disembunyikan jika pendaftaran tutup -->
+                        <button onclick="showView('form')" id="btn-go-to-form" class="btn-submit" style="width:auto; padding:10px 30px;">Isi Formulir Sekarang</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Form Pendaftaran Publik -->
+            <div id="view-form" style="display:none;">
+                <h3 style="margin-bottom: 10px; text-align:center;" id="formTitleDynamic">Formulir Pendaftaran</h3>
+                <p style="margin-bottom: 20px; text-align:center; color:#888; font-size:14px;" id="formDesc">Silakan isi data di bawah ini.</p>
+
+                <div id="formStatusMsg" class="info-msg" style="display:none; border-left-color: red;">
+                    <span id="closedMsgText">Pendaftaran saat ini sedang DITUTUP.</span>
+                </div>
+
+                <form id="registrationForm">
+                    <div class="form-group">
+                        <label>Nama Lengkap</label>
+                        <input type="text" id="nama" placeholder="Nama lengkap" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="email" placeholder="email@domain.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label>No. Telepon</label>
+                        <input type="tel" id="telepon" placeholder="08xxxxxxxxxx" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Jurusan</label>
+                        <select id="jurusan" required>
+                            <option value="" disabled selected>-- Hp Kamu?--</option>
+                            <option value="IPA">android</option>
+                            <option value="IPS">iphone</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Alamat</label>
+                        <textarea id="alamat" rows="3" placeholder="Alamat lengkap" required></textarea>
+                    </div>
+                    <button type="submit" id="btn-submit-form" class="btn-submit">Kirim Pendaftaran</button>
+                </form>
+                <div style="margin-top:20px; text-align:center;">
+                    <button onclick="showView('status_cek')" class="btn-secondary btn-submit" style="width:auto; padding:8px 20px; background:transparent; box-shadow:none; transform:none;">Kembali</button>
+                </div>
+            </div>
+
+            <!-- 3. Login Admin -->
+            <div id="view-login" style="display:none;">
+                <div class="login-box">
+                    <i class="fas fa-user-shield" style="font-size: 50px; color: var(--accent-color); margin-bottom: 20px;"></i>
+                    <h3 style="margin-bottom: 20px;">Login Admin</h3>
+                    <p style="color:#888; font-size:12px; margin-bottom:15px;">Masukkan kode rahasia.</p>
+                    <div class="form-group">
+                        <input type="password" id="adminPassword" placeholder="Kode Rahasia">
+                    </div>
+                    <button onclick="loginAdmin()" class="btn-submit">Masuk</button>
+                    <p id="loginError" style="color: red; margin-top: 10px; font-size: 12px; display:none;">Kode salah!</p>
+                    <div style="margin-top:20px;">
+                        <button onclick="showView('status_cek')" class="btn-secondary btn-submit" style="width:auto; padding:5px 15px; font-size:12px; background:transparent;">Batal</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Dashboard Admin -->
+            <div id="view-dashboard" style="display:none;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <h3>Dashboard Admin</h3>
+                    <button onclick="logoutAdmin()" class="btn-secondary" style="width:auto; padding:8px 15px; border:1px solid red; color:red;">Logout</button>
+                </div>
+
+                <div class="tab-menu">
+                    <button class="tab-btn active" onclick="showDashboardTab('data')">Data</button>
+                    <button class="tab-btn" onclick="showDashboardTab('status')">Status</button>
+                    <button class="tab-btn" onclick="showDashboardTab('konten')">Konten</button>
+                </div>
+
+                <div id="tab-data">
+                    <div class="table-container">
+                        <table id="pendaftarTable">
+                            <thead><tr><th>No</th><th>Nama</th><th>Email</th><th>Telp</th><th>Jurusan</th><th>Status</th><th>Aksi</th></tr></thead>
+                            <tbody id="tableBody"></tbody>
+                        </table>
+                    </div>
+                    <div id="emptyState" class="empty-state" style="display:none;">
+                        <i class="fas fa-inbox" style="font-size:40px; margin-bottom:10px;"></i>
+                        <p>Belum ada data.</p>
+                    </div>
+                </div>
+
+                <div id="tab-status" style="display:none;">
+                    <div class="setting-card">
+                        <div>
+                            <h4 style="color:white; margin-bottom:5px;">Buka Pendaftaran</h4>
+                            <p style="color:#888; font-size:12px;">Aktifkan agar pengguna bisa mengisi form.</p>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="switchPendaftaran" onchange="togglePendaftaran()">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="info-msg">
+                        <i class="fas fa-info-circle"></i> Status: <strong id="label-status-text">-</strong>
+                    </div>
+                </div>
+
+                <div id="tab-konten" style="display:none;">
+                    <p style="color:#888; margin-bottom:20px;">Ubah teks pada halaman pengguna.</p>
+                    <div class="form-group">
+                        <label>Judul Header</label>
+                        <input type="text" id="set-title" placeholder="Nama Sekolah...">
+                    </div>
+                    <div class="form-group">
+                        <label>Judul Formulir</label>
+                        <input type="text" id="set-form-title" placeholder="Judul Formulir...">
+                    </div>
+                    <div class="form-group">
+                        <label>Deskripsi Formulir</label>
+                        <textarea id="set-form-desc" rows="2" placeholder="Deskripsi..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Pesan Saat Ditutup</label>
+                        <textarea id="set-closed-msg" rows="2" placeholder="Pesan..."></textarea>
+                    </div>
+                    <button onclick="saveContentSettings()" class="btn-submit">Simpan</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Overlay SUKSES -->
+        <div id="successOverlay" class="overlay success-overlay">
+            <div class="icon-circle"><div class="checkmark"></div></div>
+            <div class="success-text" style="font-size: 24px; font-weight:bold;">Berhasil!</div>
+            <div style="color:#ccc; margin-top:10px;">Data telah masuk ke sistem.</div>
+            <button class="btn-back btn-secondary" style="margin-top:20px; padding:10px 20px; border:1px solid var(--accent-color); color:var(--accent-color);" onclick="closeOverlay('success')">Kembali</button>
+        </div>
+
+        <!-- Overlay GAGAL -->
+        <div id="failOverlay" class="overlay fail-overlay">
+            <div class="icon-circle"><div class="cross-icon"><i class="fas fa-times"></i></div></div>
+            <div class="fail-text" style="font-size: 24px; font-weight:bold;">Gagal!</div>
+            <div style="color:#ccc; margin-top:10px;">Pendaftaran sedang ditutup.</div>
+            <button class="btn-back btn-secondary" style="margin-top:20px; padding:10px 20px; border:1px solid var(--error-color); color:var(--error-color);" onclick="closeOverlay('fail')">Kembali</button>
+        </div>
+    </div>
+
+    <!-- Modal Edit -->
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header"><h3>Edit Data</h3><span class="close-btn" onclick="closeModal()">&times;</span></div>
+            <form id="editForm">
+                <input type="hidden" id="editId">
+                <div class="form-group"><label>Nama</label><input type="text" id="editNama" required></div>
+                <div class="form-group"><label>Email</label><input type="email" id="editEmail" required></div>
+                <div class="form-group">
+                    <label>Status</label>
+                    <select id="editStatus"><option value="Pending">Pending</option><option value="Diterima">Diterima</option><option value="Ditolak">Ditolak</option></select>
+                </div>
+                <button type="button" onclick="saveEdit()" class="btn-submit">Simpan</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // --- KONFIGURASI ---
+        const ADMIN_PASSWORD = "admin123";
+        const DB_KEY = "pendaftarsDB_v9";
+        const STATUS_KEY = "pendaftaran_status_v9";
+        const CONTENT_KEY = "content_settings_v9";
+
+        // --- HELPER ANIMASI (RIPPLE) ---
+        document.addEventListener('click', function(e) {
+            if (e.target.matches('button, .btn-nav, .btn-submit, .btn-secondary, .action-btn, .slider, .tab-btn')) {
+                const target = e.target;
+                const parent = target.classList.contains('slider') ? target.parentElement : target;
+                // Hindari ripple pada tombol disabled
+                if(parent.disabled) return;
+                
+                const ripple = document.createElement('span');
+                ripple.classList.add('ripple');
+                const rect = parent.getBoundingClientRect();
+                const size = Math.max(rect.width, rect.height);
+                ripple.style.width = ripple.style.height = size + 'px';
+                ripple.style.left = (e.clientX - rect.left - size / 2) + 'px';
+                ripple.style.top = (e.clientY - rect.top - size / 2) + 'px';
+                parent.appendChild(ripple);
+                setTimeout(() => ripple.remove(), 600);
+            }
+        });
+
+        // --- DATABASE & STORAGE ---
+        let memoryDB = [];
+        let memorySettings = {};
+
+        function isStorageSupported() { try { localStorage.setItem("__test", "1"); localStorage.removeItem("__test"); return true; } catch (e) { return false; } }
+        function getData() { if (isStorageSupported()) { const data = localStorage.getItem(DB_KEY); return data ? JSON.parse(data) : []; } else { return memoryDB; } }
+        function saveData(data) { if (isStorageSupported()) { localStorage.setItem(DB_KEY, JSON.stringify(data)); } else { memoryDB = data; } return true; }
+        function getStatus() { if (isStorageSupported()) { return localStorage.getItem(STATUS_KEY) !== "false"; } return true; }
+        function setStatus(isOpen) { if(isStorageSupported()) { localStorage.setItem(STATUS_KEY, isOpen); } }
+        function getSettings() {
+            if (isStorageSupported()) {
+                const s = localStorage.getItem(CONTENT_KEY);
+                return s ? JSON.parse(s) : { title: "Portal Pendaftaran", formTitle: "Formulir Pendaftaran", formDesc: "Isi data dengan benar.", closedMsg: "Pendaftaran Ditutup." };
+            } else { return memorySettings; }
+        }
+        function saveSettings(settings) { if (isStorageSupported()) { localStorage.setItem(CONTENT_KEY, JSON.stringify(settings)); } else { memorySettings = settings; } }
+        function applySettings() {
+            const settings = getSettings();
+            document.getElementById('titleText').innerText = settings.title;
+            document.getElementById('formTitle').innerText = settings.formTitle; 
+            document.getElementById('formTitleDynamic').innerText = settings.formTitle; 
+            document.getElementById('formDesc').innerText = settings.formDesc;
+            document.getElementById('closedMsgText').innerText = settings.closedMsg;
+            document.title = settings.title;
+        }
+
+        // --- NAVIGASI UTAMA ---
+        function showView(viewName) {
+            // Sembunyikan semua
+            document.getElementById('view-form').style.display = 'none';
+            document.getElementById('view-login').style.display = 'none';
+            document.getElementById('view-dashboard').style.display = 'none';
+            document.getElementById('view-status_cek').style.display = 'none';
+            
+            // Reset tombol aktif
+            document.querySelectorAll('.nav-links .btn-nav').forEach(b => b.classList.remove('active'));
+
+            if (viewName === 'form') {
+                document.getElementById('view-form').style.display = 'block';
+                document.getElementById('btn-form-nav').classList.add('active');
+                document.getElementById('btn-status').classList.remove('active');
+                applySettings();
+                checkFormStatus(); // Cek status buka/tutup saat masuk form
+            } else if (viewName === 'login') {
+                document.getElementById('view-login').style.display = 'block';
+                document.getElementById('adminPassword').value = '';
+                document.getElementById('loginError').style.display = 'none';
+            } else if (viewName === 'dashboard') {
+                document.getElementById('view-dashboard').style.display = 'block';
+                loadDashboardSettings();
+                renderTable();
+            } else if (viewName === 'status_cek') {
+                document.getElementById('view-status_cek').style.display = 'block';
+                document.getElementById('btn-status').classList.add('active');
+                document.getElementById('btn-form-nav').classList.remove('active');
+                updatePublicUI(); // Pastikan tombol form hilang jika ditutup
+            }
+        }
+
+        // --- LOGIKA KONTROL STATUS (PENTING) ---
+        function updatePublicUI() {
+            const isOpen = getStatus();
+            const btnFormNav = document.getElementById('btn-form-nav');
+            const btnGoToForm = document.getElementById('btn-go-to-form');
+
+            if (isOpen) {
+                // Tampilkan tombol jika buka
+                btnFormNav.style.display = 'inline-block';
+                btnGoToForm.style.display = 'inline-block';
+            } else {
+                // Sembunyikan tombol jika tutup
+                btnFormNav.style.display = 'none';
+                btnGoToForm.style.display = 'none';
+            }
+        }
+
+        function checkFormStatus() {
+            const isOpen = getStatus();
+            const btn = document.getElementById('btn-submit-form');
+            const msg = document.getElementById('formStatusMsg');
+            const inputs = document.querySelectorAll('#registrationForm input, #registrationForm select, #registrationForm textarea');
+
+            if (isOpen) {
+                msg.style.display = 'none';
+                btn.disabled = false;
+                btn.textContent = "Kirim Pendaftaran";
+                inputs.forEach(el => el.disabled = false);
+            } else {
+                msg.style.display = 'block';
+                btn.disabled = true;
+                btn.textContent = "Pendaftaran Ditutup";
+                inputs.forEach(el => el.disabled = true); // Nonaktifkan semua input
+            }
+        }
+
+        // --- LOGIKA FORM ---
+        document.getElementById('registrationForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (!getStatus()) { showOverlay('fail'); return; }
+            
+            const btn = document.getElementById('btn-submit-form');
+            const originalText = btn.textContent;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Proses...';
+            btn.disabled = true;
+
+            setTimeout(() => {
+                const newData = { id: Date.now(), nama: document.getElementById('nama').value, email: document.getElementById('email').value, telepon: document.getElementById('telepon').value, jurusan: document.getElementById('jurusan').value, alamat: document.getElementById('alamat').value, status: "Pending" };
+                const allData = getData(); allData.push(newData);
+                if(saveData(allData)) { showOverlay('success'); this.reset(); } else { showOverlay('fail'); }
+                btn.innerHTML = originalText; btn.disabled = false;
+            }, 500);
+        });
+
+        // --- CEK STATUS USER ---
+        function checkUserStatus() {
+            const emailInput = document.getElementById('checkEmailInput').value.toLowerCase();
+            if(!emailInput) { document.getElementById('checkEmailInput').classList.add('shake-anim'); setTimeout(() => document.getElementById('checkEmailInput').classList.remove('shake-anim'), 500); return; }
+            const data = getData();
+            const user = data.find(d => d.email.toLowerCase() === emailInput);
+            const resultBox = document.getElementById('resultStatusBox');
+            const notFound = document.getElementById('notFoundMsg');
+            if (user) {
+                document.getElementById('res-nama').innerText = user.nama;
+                document.getElementById('res-jurusan').innerText = user.jurusan;
+                const statusEl = document.getElementById('res-status');
+                statusEl.innerText = user.status;
+                statusEl.className = "result-value"; 
+                if(user.status === 'Diterima') statusEl.classList.add('status-diterima');
+                else if(user.status === 'Ditolak') statusEl.classList.add('status-ditolak');
+                else statusEl.classList.add('status-pending');
+                resultBox.style.display = 'block'; notFound.style.display = 'none';
+            } else { resultBox.style.display = 'none'; notFound.style.display = 'block'; document.getElementById('checkEmailInput').classList.add('shake-anim'); setTimeout(() => document.getElementById('checkEmailInput').classList.remove('shake-anim'), 500); }
+        }
+
+        // --- LOGIKA ADMIN ---
+        function showDashboardTab(tab) {
+            const tabs = document.querySelectorAll('.tab-btn');
+            tabs.forEach(t => t.classList.remove('active'));
+            if(tab === 'data') tabs[0].classList.add('active');
+            else if(tab === 'status') tabs[1].classList.add('active');
+            else if(tab === 'konten') tabs[2].classList.add('active');
+            document.getElementById('tab-data').style.display = tab === 'data' ? 'block' : 'none';
+            document.getElementById('tab-status').style.display = tab === 'status' ? 'block' : 'none';
+            document.getElementById('tab-konten').style.display = tab === 'konten' ? 'block' : 'none';
+        }
+        function loadDashboardSettings() {
+            const isOpen = getStatus();
+            document.getElementById('switchPendaftaran').checked = isOpen;
+            updateStatusLabel(isOpen);
+            const settings = getSettings();
+            document.getElementById('set-title').value = settings.title;
+            document.getElementById('set-form-title').value = settings.formTitle;
+            document.getElementById('set-form-desc').value = settings.formDesc;
+            document.getElementById('set-closed-msg').value = settings.closedMsg;
+        }
+        function togglePendaftaran() { 
+            const isChecked = document.getElementById('switchPendaftaran').checked; 
+            setStatus(isChecked); 
+            updateStatusLabel(isChecked); 
+        }
+        function updateStatusLabel(isOpen) { const label = document.getElementById('label-status-text'); if(isOpen) { label.textContent = "DIBUKA"; label.style.color = "var(--accent-color)"; } else { label.textContent = "DITUTUP"; label.style.color = "red"; } }
+        function saveContentSettings() { const newSettings = { title: document.getElementById('set-title').value, formTitle: document.getElementById('set-form-title').value, formDesc: document.getElementById('set-form-desc').value, closedMsg: document.getElementById('set-closed-msg').value }; saveSettings(newSettings); applySettings(); alert("Teks berhasil diubah!"); }
+        
+        function loginAdmin() {
+            const pass = document.getElementById('adminPassword').value;
+            if (pass === ADMIN_PASSWORD) { showView('dashboard'); showDashboardTab('data'); } 
+            else { 
+                document.getElementById('loginError').style.display = 'block';
+                document.getElementById('loginError').classList.add('shake-anim');
+                setTimeout(() => document.getElementById('loginError').classList.remove('shake-anim'), 500);
+            }
+        }
+        function logoutAdmin() { showView('status_cek'); }
+
+        // --- LOGIKA TABEL & CRUD ---
+        function renderTable() {
+            const tbody = document.getElementById('tableBody'); const emptyState = document.getElementById('emptyState'); const table = document.getElementById('pendaftarTable'); const currentData = getData();
+            tbody.innerHTML = '';
+            if (currentData.length === 0) { table.style.display = 'none'; emptyState.style.display = 'block'; } 
+            else {
+                table.style.display = 'table'; emptyState.style.display = 'none';
+                currentData.forEach((p, index) => {
+                    let statusClass = 'status-pending'; if(p.status === 'Diterima') statusClass = 'status-diterima'; if(p.status === 'Ditolak') statusClass = 'status-ditolak';
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td>${index + 1}</td><td>${p.nama}</td><td>${p.email}</td><td>${p.telepon}</td><td>${p.jurusan}</td><td class="${statusClass}">${p.status}</td><td><button class="action-btn edit-btn" onclick="editData(${p.id})"><i class="fas fa-edit"></i></button><button class="action-btn delete-btn" onclick="deleteData(${p.id})"><i class="fas fa-trash"></i></button></td>`;
+                    tbody.appendChild(tr);
+                });
+            }
+        }
+        function editData(id) { const currentData = getData(); const p = currentData.find(x => x.id === id); if(p) { document.getElementById('editId').value = p.id; document.getElementById('editNama').value = p.nama; document.getElementById('editEmail').value = p.email; document.getElementById('editStatus').value = p.status; const modal = document.getElementById('editModal'); modal.style.display = 'flex'; setTimeout(() => modal.classList.add('active'), 10); } }
+        function saveEdit() { const id = parseInt(document.getElementById('editId').value); let currentData = getData(); const pIndex = currentData.findIndex(x => x.id === id); if(pIndex !== -1) { currentData[pIndex].nama = document.getElementById('editNama').value; currentData[pIndex].email = document.getElementById('editEmail').value; currentData[pIndex].status = document.getElementById('editStatus').value; saveData(currentData); renderTable(); closeModal(); } }
+        function deleteData(id) { if(confirm('Yakin hapus?')) { let currentData = getData(); currentData = currentData.filter(p => p.id !== id); saveData(currentData); renderTable(); } }
+        function closeModal() { const modal = document.getElementById('editModal'); modal.classList.remove('active'); setTimeout(() => modal.style.display = 'none', 300); }
+
+        function showOverlay(type) { if(type === 'success') document.getElementById('successOverlay').classList.add('active'); else document.getElementById('failOverlay').classList.add('active'); }
+        function closeOverlay(type) { if(type === 'success') document.getElementById('successOverlay').classList.remove('active'); else document.getElementById('failOverlay').classList.remove('active'); }
+
+        // --- EASTER EGG LOGIN & INIT ---
+        let clickCount = 0;
+        let clickTimer;
+        function handleTitleClick() {
+            // Logika klik 5 kali
+            clickCount++;
+            if(clickCount === 5) {
+                showView('login');
+                clickCount = 0;
+                clearTimeout(clickTimer);
+            } else {
+                // Reset hitungan jika jeda terlalu lama
+                clearTimeout(clickTimer);
+                clickTimer = setTimeout(() => { clickCount = 0; }, 1000); // 1 detik window
+            }
+        }
+
+        // Inisialisasi Pertama Kali
+        applySettings();
+        updatePublicUI(); // Cek apakah tombol form harus ditampilkan atau tidak
+        showView('status_cek');
+    </script>
+</body>
+</html>
